@@ -42,8 +42,8 @@ rigctld -m 2029 -r /dev/ttyUSB0 -s 38400 -t 4532
 ## Using it
 
 1. **Settings > Plugins > Hamlib**: set the rigctld host and port (default
-   `localhost:4532`) and the poll interval. Press the tick on a row to apply it. The
-   Status row shows whether the plugin is connected.
+   `localhost:4532`) and the poll interval. Changes save as you type (a value shown in red
+   isn't valid and isn't saved). The Status row shows whether the plugin is connected.
 2. Add keys from the **Hamlib** group in the action list, then pick each key's settings
    in the panel on the right:
    - **Frequency Preset**: the frequency in kHz (`14074`, `7030.5`), a mode or *Keep
