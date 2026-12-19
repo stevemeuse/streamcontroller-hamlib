@@ -49,5 +49,27 @@ class ParseTests(unittest.TestCase):
         self.assertFalse(f.near(None, 14074000))
 
 
+class SettingsParseTests(unittest.TestCase):
+    def test_host(self):
+        self.assertEqual(f.parse_host(" localhost "), "localhost")
+        self.assertEqual(f.parse_host("192.168.1.20"), "192.168.1.20")
+        for bad in ["", "   ", "my host"]:
+            self.assertIsNone(f.parse_host(bad), bad)
+
+    def test_port(self):
+        self.assertEqual(f.parse_port("4532"), 4532)
+        self.assertEqual(f.parse_port(" 4532 "), 4532)
+        self.assertEqual(f.parse_port(4532), 4532)
+        # Half-typed or out of range: not saved.
+        for bad in ["", "45x", "0", "65536", "-1", "4532.5"]:
+            self.assertIsNone(f.parse_port(bad), bad)
+
+    def test_poll_interval(self):
+        self.assertEqual(f.parse_poll_interval("1"), 1.0)
+        self.assertEqual(f.parse_poll_interval("0.5"), 0.5)
+        for bad in ["", "fast", "0", "0.1", "61"]:
+            self.assertIsNone(f.parse_poll_interval(bad), bad)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -24,11 +24,21 @@ from .actions.frequency import FrequencyDisplay  # noqa: E402
 from .actions.mode import ModeKey  # noqa: E402
 from .actions.preset import FrequencyPreset  # noqa: E402
 from .actions.ptt import PttKey  # noqa: E402
+from .formatting import parse_host, parse_poll_interval, parse_port  # noqa: E402
 from .rigctld import DEFAULT_HOST, DEFAULT_POLL_INTERVAL, DEFAULT_PORT, RigctldClient, RigState  # noqa: E402
 
 VERSION = "0.0.1"
 GITHUB = "https://github.com/stevemeuse/streamcontroller-hamlib"
 APP_VERSION = "1.5.0-beta.16"  # the StreamController version this was developed and tested on
+
+SAVE_DELAY_MS = 1000  # settings page: save this long after the last keystroke
+
+# Settings page rows: setting name -> parser returning the value, or None if not valid.
+SETTING_PARSERS = {
+    "host": parse_host,
+    "port": parse_port,
+    "poll_interval": parse_poll_interval,
+}
 
 KEY_ONLY = {
     Input.Key: ActionInputSupport.SUPPORTED,
@@ -42,17 +52,15 @@ class HamlibPlugin(PluginBase):
         super().__init__(use_legacy_locale=False)
 
         settings = self.get_settings()
-        self.client = RigctldClient(
-            host=settings.get("host", DEFAULT_HOST),
-            port=_int(settings.get("port"), DEFAULT_PORT),
-            poll_interval=_float(settings.get("poll_interval"), DEFAULT_POLL_INTERVAL),
-        )
+        host, port, poll = _connection_settings(settings)
+        self.client = RigctldClient(host=host, port=port, poll_interval=poll)
         # Keys register themselves; the client polls only what visible keys need.
         self._keys: weakref.WeakSet = weakref.WeakSet()
         self.client.set_wants_provider(self._visible_wants)
         self.client.add_listener(self._on_state)
         self.client.start()
         self._status_row = None
+        self._pending_saves: dict[str, int] = {}  # setting name -> GLib timeout id
 
         for core, suffix, name_key, description, icon in [
             (FrequencyDisplay, "Frequency", "actions.frequency.name",
@@ -104,30 +112,57 @@ class HamlibPlugin(PluginBase):
         group = Adw.PreferencesGroup(title=self.locale_manager.get("settings.title"),
                                      description=self.locale_manager.get("settings.description"))
 
-        self._host_row = Adw.EntryRow(title=self.locale_manager.get("settings.host"))
-        self._host_row.set_text(str(settings.get("host", DEFAULT_HOST)))
-        self._port_row = Adw.EntryRow(title=self.locale_manager.get("settings.port"))
-        self._port_row.set_text(str(settings.get("port", DEFAULT_PORT)))
-        self._poll_row = Adw.EntryRow(title=self.locale_manager.get("settings.poll_interval"))
-        self._poll_row.set_text(str(settings.get("poll_interval", DEFAULT_POLL_INTERVAL)))
-        self._status_row = Adw.ActionRow(title=self.locale_manager.get("settings.status"))
-
-        for row in (self._host_row, self._port_row, self._poll_row):
-            row.set_show_apply_button(True)
-            row.connect("apply", self._on_settings_applied)
+        # Each row saves itself SAVE_DELAY_MS after the last keystroke, on Enter, or when
+        # it loses focus; there is no tick to press. Text that isn't valid yet is marked
+        # in red and not saved (see formatting.parse_*).
+        self._rows = {}
+        for name, title, value in [
+            ("host", "settings.host", settings.get("host", DEFAULT_HOST)),
+            ("port", "settings.port", settings.get("port", DEFAULT_PORT)),
+            ("poll_interval", "settings.poll_interval", settings.get("poll_interval", DEFAULT_POLL_INTERVAL)),
+        ]:
+            row = Adw.EntryRow(title=self.locale_manager.get(title))
+            row.set_text(str(value))
+            row.connect("changed", self._on_row_changed, name)
+            row.connect("entry-activated", lambda _row, n=name: self._save_row(n))
+            focus = Gtk.EventControllerFocus()
+            focus.connect("leave", lambda _ctl, n=name: self._save_row(n))
+            row.add_controller(focus)
+            self._rows[name] = row
             group.add(row)
+
+        self._status_row = Adw.ActionRow(title=self.locale_manager.get("settings.status"))
         group.add(self._status_row)
         self._show_status(self.client.state)
         return group
 
-    def _on_settings_applied(self, *_):
+    def _on_row_changed(self, row, name: str) -> None:
+        valid = SETTING_PARSERS[name](row.get_text()) is not None
+        if valid:
+            row.remove_css_class("error")
+        else:
+            row.add_css_class("error")
+        # Restart the countdown: save once typing pauses, not on every keystroke.
+        pending = self._pending_saves.pop(name, None)
+        if pending:
+            GLib.source_remove(pending)
+        if valid:
+            self._pending_saves[name] = GLib.timeout_add(SAVE_DELAY_MS, self._save_row, name)
+
+    def _save_row(self, name: str) -> bool:
+        pending = self._pending_saves.pop(name, None)
+        if pending:
+            GLib.source_remove(pending)
+        row = self._rows.get(name)
+        value = SETTING_PARSERS[name](row.get_text()) if row is not None else None
         settings = self.get_settings()
-        settings["host"] = self._host_row.get_text().strip() or DEFAULT_HOST
-        settings["port"] = _int(self._port_row.get_text(), DEFAULT_PORT)
-        settings["poll_interval"] = _float(self._poll_row.get_text(), DEFAULT_POLL_INTERVAL)
-        self.set_settings(settings)
-        self.client.configure(settings["host"], settings["port"], settings["poll_interval"])
-        self._show_status(self.client.state)
+        if value is not None and settings.get(name) != value:
+            settings[name] = value
+            self.set_settings(settings)
+            host, port, poll = _connection_settings(settings)
+            self.client.configure(host, port, poll)
+            self._show_status(self.client.state)
+        return False  # run once (GLib.timeout_add)
 
     def _on_state(self, state: RigState) -> None:
         # Called on the client thread: hand over to GTK's thread for the settings page.
@@ -147,15 +182,9 @@ class HamlibPlugin(PluginBase):
         return False  # run once (GLib.idle_add)
 
 
-def _int(value, default: int) -> int:
-    try:
-        return int(str(value).strip())
-    except (TypeError, ValueError):
-        return default
-
-
-def _float(value, default: float) -> float:
-    try:
-        return max(0.2, float(str(value).strip()))
-    except (TypeError, ValueError):
-        return default
+def _connection_settings(settings: dict) -> tuple[str, int, float]:
+    """Host, port and poll interval from saved settings, with defaults for bad values."""
+    host = parse_host(settings.get("host", DEFAULT_HOST)) or DEFAULT_HOST
+    port = parse_port(settings.get("port", DEFAULT_PORT)) or DEFAULT_PORT
+    poll = parse_poll_interval(settings.get("poll_interval", DEFAULT_POLL_INTERVAL)) or DEFAULT_POLL_INTERVAL
+    return host, port, poll

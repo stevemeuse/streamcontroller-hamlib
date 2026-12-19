@@ -63,3 +63,38 @@ def parse_passband(text: str) -> int:
 
 def near(a: int | None, b: int | None, tolerance: int = PRESET_MATCH_HZ) -> bool:
     return a is not None and b is not None and abs(a - b) <= tolerance
+
+
+# ---- plugin settings (Settings > Plugins > Hamlib) ---------------------------------
+# Each returns the value to use, or None if the text isn't valid yet; the settings page
+# then marks the row in red and saves nothing, so a half-typed port never reconnects
+# the plugin somewhere wrong.
+
+MIN_POLL_INTERVAL = 0.2  # seconds; faster than this would crowd a shared rigctld
+MAX_POLL_INTERVAL = 60.0
+
+
+def parse_host(text: str) -> str | None:
+    """A host name or address: no spaces, not empty."""
+    host = str(text).strip()
+    if not host or any(c.isspace() for c in host):
+        return None
+    return host
+
+
+def parse_port(text) -> int | None:
+    """A TCP port, 1–65535."""
+    try:
+        port = int(str(text).strip())
+    except ValueError:
+        return None
+    return port if 1 <= port <= 65535 else None
+
+
+def parse_poll_interval(text) -> float | None:
+    """Seconds between polls, 0.2–60."""
+    try:
+        seconds = float(str(text).strip())
+    except ValueError:
+        return None
+    return seconds if MIN_POLL_INTERVAL <= seconds <= MAX_POLL_INTERVAL else None
