@@ -8,10 +8,12 @@ redraw is a USB write to the deck.
 
 from __future__ import annotations
 
+import logging
 import threading
 
 from src.backend.PluginManager.ActionCore import ActionCore
 
+from ..formatting import fit_font_size
 from ..rigctld import RigState
 
 # Key colours (RGBA). Named by meaning, as in the README's "Keys" section.
@@ -20,6 +22,11 @@ ACTIVE_COLOR = [20, 110, 60, 255]  # this preset / mode is what the radio is on 
 CLEAR_COLOR = [0, 0, 0, 0]  # nothing to show: the page's own background shows through
 OFFLINE_TEXT_COLOR = [255, 93, 93, 255]  # "offline" note when rigctld can't be reached
 DIM_TEXT_COLOR = [200, 210, 220, 255]
+
+log = logging.getLogger(__name__)
+
+MIN_FONT_SIZE = 8  # smallest a label shrinks to before StreamController would scroll it
+LABEL_MARGIN = 6  # px kept clear at the key edges, for the text outline
 
 
 class HamlibKey(ActionCore):
@@ -77,13 +84,37 @@ class HamlibKey(ActionCore):
             if not force and shown == self._shown:
                 return
             self._shown = shown
-            self.set_top_label(shown.get("top", ""), font_size=shown.get("top_size", 12),
-                               color=shown.get("top_color"), update=False)
-            self.set_center_label(shown.get("center", ""), font_size=shown.get("center_size", 16),
-                                  color=shown.get("center_color"), update=False)
-            self.set_bottom_label(shown.get("bottom", ""), font_size=shown.get("bottom_size", 12),
-                                  color=shown.get("bottom_color"), update=False)
+            for position, default_size in (("top", 12), ("center", 16), ("bottom", 12)):
+                text = shown.get(position, "")
+                size = self.fit(text, shown.get(f"{position}_size", default_size))
+                self.set_label(text, position, color=shown.get(f"{position}_color"),
+                               font_size=size, update=False)
             self.set_background_color(shown.get("background") or CLEAR_COLOR, update=True)
+
+    def fit(self, text: str, preferred: int) -> int:
+        """Shrink text until it fits the key, so StreamController never scrolls it.
+
+        Measured with the same font StreamController draws labels in (KeyLabel), so the
+        result matches its own "is this wider than the key?" test.
+        """
+        if not text:
+            return preferred
+        try:
+            from src.backend.DeckManagement.Subclasses.KeyLabel import KeyLabel
+
+            controller_input = self.get_input()
+            available = controller_input.get_image_size()[0] - LABEL_MARGIN
+
+            def measure(value: str, size: int) -> int:
+                font = KeyLabel(controller_input=controller_input, text=value, font_size=size).get_font()
+                left, _, right, _ = font.getbbox(value)
+                return right - left
+        except Exception:
+            # Can't measure (an unusual font setup): keep the asked-for size, and say so,
+            # because the label may then scroll.
+            log.warning("Hamlib: can't measure label font; %r may scroll", text, exc_info=True)
+            return preferred
+        return fit_font_size(text, preferred, MIN_FONT_SIZE, available, measure)
 
     def offline_view(self, state: RigState, center: str) -> dict | None:
         """The view while rigctld isn't connected, or None when it is."""

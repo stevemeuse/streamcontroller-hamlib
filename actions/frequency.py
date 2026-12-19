@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..formatting import format_mhz
+from ..formatting import format_khz
 from ..rigctld import RigState
 from .base import DIM_TEXT_COLOR, HamlibKey
 
@@ -18,13 +18,13 @@ class FrequencyDisplay(HamlibKey):
         offline = self.offline_view(state, "—")
         if offline:
             return offline
-        text = format_mhz(state.frequency)
+        # MHz to 1 kHz ("50.313"): steady, and only redrawn when the kHz digit changes.
+        # The base class shrinks it to fit the key, so it never scrolls.
         return {
             "top": "MHz",
             "top_color": DIM_TEXT_COLOR,
             "top_size": 10,
-            "center": text,
-            # "144.174.00" is ten characters; keep it inside a 72 px key.
-            "center_size": 16 if len(text) <= 9 else 13,
+            "center": format_khz(state.frequency),
+            "center_size": 20,
             "bottom": state.mode or "",
         }

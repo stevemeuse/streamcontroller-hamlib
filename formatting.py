@@ -14,17 +14,30 @@ MODES = ["USB", "LSB", "CW", "CWR", "AM", "FM", "PKTUSB", "PKTLSB", "RTTY", "RTT
 PRESET_MATCH_HZ = 500
 
 
-def format_mhz(hz: int | None) -> str:
-    """14074000 -> "14.074.00", the way most radios show it (kHz grouping, 10 Hz).
+def format_khz(hz: int | None) -> str:
+    """The VFO in MHz to 1 kHz, always three decimals: 14074000 -> "14.074".
 
-    Below 1 MHz, e.g. 475 kHz, -> "0.475.00". None -> "—".
+    Truncated rather than rounded, as a radio's own display does, so 14.0749 MHz still
+    reads 14.074. None -> "—".
     """
     if hz is None:
         return "—"
-    hz = int(round(hz / 10)) * 10
-    mhz, rest = divmod(hz, 1_000_000)
-    khz, sub = divmod(rest, 1000)
-    return f"{mhz}.{khz:03d}.{sub // 10:02d}"
+    khz = int(hz) // 1000
+    return f"{khz // 1000}.{khz % 1000:03d}"
+
+
+def fit_font_size(text: str, preferred: int, minimum: int, available: int, measure) -> int:
+    """The largest size from preferred down to minimum at which measure(text, size) fits.
+
+    measure returns the rendered width in pixels. StreamController scrolls any label
+    wider than the key, so keys shrink their text instead.
+    """
+    if not text:
+        return preferred
+    for size in range(preferred, minimum - 1, -1):
+        if measure(text, size) <= available:
+            return size
+    return minimum
 
 
 def format_preset(hz: int) -> str:
