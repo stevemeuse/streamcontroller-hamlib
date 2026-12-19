@@ -1,0 +1,16 @@
+{
+    "name": "Hamlib",
+    "version": "0.0.1",
+    "app-version": "1.5.0-beta.16",
+    "minimum-app-version": "1.5.0-beta.16",
+    "id": "com_stevemeuse_Hamlib",
+    "github": "https://github.com/stevemeuse/streamcontroller-hamlib",
+    "thumbnail": "store/thumbnail.png",
+    "descriptions": {
+        "en_US": "Control a radio through Hamlib's rigctld: frequency display, frequency presets, mode keys and PTT. Works with any radio Hamlib supports, and shares rigctld politely with WSJT-X, loggers and other programs."
+    },
+    "short-descriptions": {
+        "en_US": "Ham radio control through Hamlib's rigctld"
+    },
+    "tags": ["Ham radio", "Amateur radio", "Hamlib", "Utilities"]
+}

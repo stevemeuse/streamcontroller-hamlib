@@ -1,0 +1,26 @@
+key;en_US
+actions.frequency.name;Frequency Display
+actions.preset.name;Frequency Preset
+actions.preset.tune;Tune to preset
+actions.preset.frequency;Frequency (kHz)
+actions.preset.mode;Mode
+actions.keep_mode;Keep current
+actions.passband;Passband in Hz (blank = radio default)
+actions.mode.name;Mode
+actions.mode.set;Set mode
+actions.mode.mode;Mode
+actions.ptt.name;PTT
+actions.ptt.press;Key pressed
+actions.ptt.release;Key released
+actions.ptt.behaviour;Behaviour
+actions.ptt.momentary;Transmit while held
+actions.ptt.toggle;Press on, press off
+actions.ptt.timeout;TX timeout in seconds, toggle only (0 = off)
+settings.title;rigctld
+settings.description;The Hamlib rigctld these keys talk to. Press the tick to apply a change.
+settings.host;Host
+settings.port;Port
+settings.poll_interval;Poll interval (seconds)
+settings.status;Status
+settings.connected;Connected to
+settings.idle;Not connected (no Hamlib key on screen)

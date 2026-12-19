@@ -1,0 +1,10 @@
+{
+    "author": "Steve Meuse, N1JFU",
+    "credits": {},
+    "comments": {
+        "en_US": "Ham radio control for StreamController through Hamlib's rigctld."
+    },
+    "copyright": "Copyright (C) 2026 Steve Meuse, N1JFU",
+    "support": "https://github.com/stevemeuse/streamcontroller-hamlib/issues",
+    "acknowledgements": {}
+}
