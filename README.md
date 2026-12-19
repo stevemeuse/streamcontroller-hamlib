@@ -11,7 +11,7 @@ WSJT-X, loggers and other programs that use the same radio.
 
 | Key | What it does |
 |---|---|
-| **Frequency Display** | Shows the VFO frequency (`14.074.00`) and mode. Read-only. |
+| **Frequency Display** | Shows the VFO frequency in MHz to 1 kHz (`14.074`) and the mode. Read-only. |
 | **Frequency Preset** | Tunes to a set frequency, optionally with a mode and passband. Lit green while the radio is there. |
 | **Mode** | Sets the mode (USB, LSB, CW, PKTUSB, ...) and optionally the passband. Lit green while the radio is in that mode. |
 | **PTT** | Transmits while held, or press on / press off. Red while the radio is transmitting. |
@@ -52,7 +52,8 @@ rigctld -m 2029 -r /dev/ttyUSB0 -s 38400 -t 4532
    - **PTT**: *Transmit while held* (default) or *Press on, press off*, and a TX timeout
      for the toggle behaviour.
 
-Keys whose radio is unreachable show **offline** in red.
+Keys whose radio is unreachable show **offline** in red. Labels shrink to fit the key
+rather than scroll.
 
 ## How it talks to rigctld
 

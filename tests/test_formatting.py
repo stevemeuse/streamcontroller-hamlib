@@ -12,13 +12,23 @@ import formatting as f  # noqa: E402
 
 
 class FormatTests(unittest.TestCase):
-    def test_format_mhz(self):
-        self.assertEqual(f.format_mhz(14074000), "14.074.00")
-        self.assertEqual(f.format_mhz(50313000), "50.313.00")
-        self.assertEqual(f.format_mhz(7030550), "7.030.55")
-        self.assertEqual(f.format_mhz(475000), "0.475.00")
-        self.assertEqual(f.format_mhz(144174004), "144.174.00")
-        self.assertEqual(f.format_mhz(None), "—")
+    def test_format_khz(self):
+        self.assertEqual(f.format_khz(14074000), "14.074")
+        self.assertEqual(f.format_khz(50313000), "50.313")
+        self.assertEqual(f.format_khz(14074999), "14.074")  # truncated, like the radio
+        self.assertEqual(f.format_khz(7030550), "7.030")
+        self.assertEqual(f.format_khz(475000), "0.475")
+        self.assertEqual(f.format_khz(144174004), "144.174")
+        self.assertEqual(f.format_khz(1296100000), "1296.100")
+        self.assertEqual(f.format_khz(None), "—")
+
+    def test_fit_font_size(self):
+        def measure(text, size):  # 0.6 em per character, like a sans-serif face
+            return len(text) * size * 0.6
+        self.assertEqual(f.fit_font_size("14.074", 18, 8, 72, measure), 18)
+        self.assertEqual(f.fit_font_size("1296.100", 18, 8, 72, measure), 15)
+        self.assertEqual(f.fit_font_size("x" * 40, 18, 8, 72, measure), 8)
+        self.assertEqual(f.fit_font_size("", 18, 8, 72, measure), 18)
 
     def test_format_preset(self):
         self.assertEqual(f.format_preset(14074000), "14.074")
